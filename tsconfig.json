@@ -5,6 +5,7 @@
     "module": "es2015",
     "lib": ["es2017", "es7", "es6", "dom"],
     "declaration": true,
+    "stripInternal": true,
     "outDir": "dist/esm",
     "allowJs": true,
     "strict": true,

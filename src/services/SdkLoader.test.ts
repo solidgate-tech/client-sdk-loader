@@ -19,9 +19,97 @@ describe('SdkLoader', () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const SdkLoader = require('./SdkLoader').default
 
-    window.PaymentFormSdk = Symbol() as unknown as ClientSdk
+    window.PaymentFormSdk = {} as ClientSdk
 
     expect(await SdkLoader.load()).toEqual(window.PaymentFormSdk)
+  })
+
+  it('marks an already loaded sdk with the sdk-loader context', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const SdkLoader = require('./SdkLoader').default
+
+    window.PaymentFormSdk = {} as ClientSdk
+
+    const sdk = await SdkLoader.load()
+
+    expect(Object.getOwnPropertyDescriptor(sdk, '__loadingContext__')).toEqual({
+      value: 'sdk-loader',
+      writable: false,
+      enumerable: false,
+      configurable: false
+    })
+    expect(Object.keys(sdk)).toEqual([])
+  })
+
+  it('marks the sdk resolved after script loading', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const SdkLoader = require('./SdkLoader').default
+
+    const promise = SdkLoader.load()
+
+    const script = document.getElementById(
+      'solid-payment-form-source'
+    ) as HTMLScriptElement
+
+    window.PaymentFormSdk = {} as ClientSdk
+
+    if (script.onload) {
+      script.onload(new Event('load'))
+    }
+
+    const sdk = await promise
+
+    expect(
+      (sdk as unknown as Record<string, string>).__loadingContext__
+    ).toEqual('sdk-loader')
+  })
+
+  it('reports the context a framework sdk set before loading', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const SdkLoader = require('./SdkLoader').default
+
+    SdkLoader.__setLoadingContext__('react')
+    window.PaymentFormSdk = {} as ClientSdk
+
+    const sdk = await SdkLoader.load()
+
+    expect(
+      (sdk as unknown as Record<string, string>).__loadingContext__
+    ).toEqual('react')
+  })
+
+  it('ignores an unknown context', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const SdkLoader = require('./SdkLoader').default
+
+    SdkLoader.__setLoadingContext__('svelte')
+    window.PaymentFormSdk = {} as ClientSdk
+
+    const sdk = await SdkLoader.load()
+
+    expect(
+      (sdk as unknown as Record<string, string>).__loadingContext__
+    ).toEqual('sdk-loader')
+  })
+
+  it('keeps the context an sdk already carries', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const SdkLoader = require('./SdkLoader').default
+
+    window.PaymentFormSdk = {} as ClientSdk
+
+    const sdk = await SdkLoader.load()
+
+    SdkLoader.__setLoadingContext__('vue')
+
+    expect(await SdkLoader.load()).toBe(sdk)
+    expect(
+      (sdk as unknown as Record<string, string>).__loadingContext__
+    ).toEqual('sdk-loader')
+    const mutable = sdk as unknown as Record<string, string>
+    expect(() => {
+      mutable.__loadingContext__ = 'vue'
+    }).toThrow(TypeError)
   })
 
   it('creates script with proper src', () => {
@@ -48,7 +136,7 @@ describe('SdkLoader', () => {
       'solid-payment-form-source'
     ) as HTMLScriptElement
 
-    window.PaymentFormSdk = Symbol() as unknown as ClientSdk
+    window.PaymentFormSdk = {} as ClientSdk
 
     if (script.onload) {
       script.onload(new Event('load'))

@@ -1,3 +1,8 @@
+**1.46.0**
+
+Added **loading context** reporting:
+- The SDK object resolved by **SdkLoader.load** now carries a hidden read-only **__loadingContext__** marker (`sdk-loader`), which the payment form reports on init so integrations through the loader can be told apart from plain script-tag ones
+
 **1.45.0**
 
 Fixed the **ZipCode** value of the **AdditionalFieldName** enum: it was spelled with a Cyrillic "C" (U+0421) instead of the Latin one and is now `zipCode`, matching the name the payment form sends in **InteractionMessage** events and the **zipCodeLabel** / **zipCodePlaceholder** keys of **formParams**

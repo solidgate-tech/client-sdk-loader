@@ -6,11 +6,28 @@ declare global {
   }
 }
 
+const LOADING_CONTEXTS = ['sdk-loader', 'react', 'vue', 'angular'] as const
+
+type LoadingContext = typeof LOADING_CONTEXTS[number]
+
+const LOADING_CONTEXT_PROPERTY = '__loadingContext__'
+
 export default class SdkLoader {
   static #CloudfrontSrc = 'https://cdn.solidgate.com/js/solid-form.js'
 
   static #loadAttempt: Promise<ClientSdk> | null = null
   static #previousAttemptUrl: string | null = null
+  static #loadingContext: LoadingContext = 'sdk-loader'
+
+  /**
+   * @internal Framework SDKs (react, vue, angular) report themselves here
+   * before the first load. Stripped from the published typings.
+   */
+  static __setLoadingContext__ (context: LoadingContext): void {
+    if (LOADING_CONTEXTS.includes(context)) {
+      this.#loadingContext = context
+    }
+  }
 
   static load (sdkUrl?: string): Promise<ClientSdk | null> {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -29,7 +46,7 @@ export default class SdkLoader {
     }
 
     if (window.PaymentFormSdk) {
-      return Promise.resolve(window.PaymentFormSdk)
+      return Promise.resolve(this.#markLoadingContext(window.PaymentFormSdk))
     }
 
     if (this.#loadAttempt) {
@@ -53,7 +70,7 @@ export default class SdkLoader {
         }
 
         script.onload = () => {
-          resolve(window.PaymentFormSdk as ClientSdk)
+          resolve(this.#markLoadingContext(window.PaymentFormSdk as ClientSdk))
         }
       } catch (e) {
         reject(e)
@@ -61,5 +78,25 @@ export default class SdkLoader {
     })
 
     return this.#loadAttempt
+  }
+
+  // The payment form reads this marker on init. Read-only and hidden, so an
+  // integration can't change what it reports.
+  static #markLoadingContext (sdk: ClientSdk): ClientSdk {
+    if (
+      !sdk ||
+      Object.prototype.hasOwnProperty.call(sdk, LOADING_CONTEXT_PROPERTY)
+    ) {
+      return sdk
+    }
+
+    Object.defineProperty(sdk, LOADING_CONTEXT_PROPERTY, {
+      value: this.#loadingContext,
+      writable: false,
+      enumerable: false,
+      configurable: false
+    })
+
+    return sdk
   }
 }
